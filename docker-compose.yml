@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: sahin-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    networks:
+      - sahin-network
+    restart: unless-stopped
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  sahin-api-2:
+    build:
+      context: ./Api2
+      dockerfile: Api2/Dockerfile
+    container_name: sahin-api-2
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      - RabbitMqConnectionString=amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - sahin-network
+    restart: unless-stopped
+
+  sahin-api-1:
+    build:
+      context: ./Api1
+      dockerfile: Api1/Dockerfile
+    container_name: sahin-api-1
+    ports:
+      - "8081:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_HTTP_PORTS=8080
+      - Api2ServiceUrl=http://sahin-api-2:8080
+      - RabbitMqConnectionString=amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - sahin-network
+    restart: unless-stopped
+
+networks:
+  sahin-network:
+    driver: bridge
+
